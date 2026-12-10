@@ -1,4 +1,4 @@
-const CACHE = 'rutinitas-v2';
+const CACHE = 'rutinitas-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -12,14 +12,16 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Cache-first, lalu simpan respons baru (termasuk font) agar tetap jalan offline.
+// Halaman utama: coba jaringan dulu agar pembaruan langsung terpakai, jika offline pakai cache.
+// File lain (ikon, font): cache dulu.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match('./index.html')))
-  );
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const isPage = req.mode === 'navigate' || req.url.endsWith('/index.html');
+  const save = res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); return res; };
+  if (isPage) {
+    e.respondWith(fetch(req).then(save).catch(() => caches.match(req).then(h => h || caches.match('./index.html'))));
+  } else {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(save).catch(() => caches.match('./index.html'))));
+  }
 });
