@@ -408,14 +408,14 @@ function vSet(){
 function renderSheet(){
  const sh=S.sheet;if(!sh)return;
  if(sh.type==='act'){
-  const a=S.routine.acts.find(x=>x.id===sh.id);if(!a){closeSheet();return}
+  const a=S.routine.acts.find(x=>x.id===sh.id);if(!a){closeSheet();return}autoDl(a);
   const log=getLog(S.date),pt=ptimes(),dn=actDone(log,a);
   const subs=a.subs.map(s=>{const on=!!log.done[a.id+':'+s.id],k=a.id+':'+s.id;
    return `<div class="edrow"><div class="row"><button class="ck ${on?'on':''}" data-a="sub" data-id="${a.id}" data-sid="${s.id}">${on?'✓':''}</button><div class="mid"><div class="nm">${esc(s.ico||'')} ${esc(s.name)}</div>${s.desc?`<div class="sub">${esc(s.desc)}</div>`:''}</div>${s.dur&&!on?`<button class="btn ghost sm" data-a="timer" data-id="${a.id}" data-sid="${s.id}" data-min="${s.dur}"><span data-tm="${k}">⏱ ${s.dur} mnt</span></button>`:''}</div></div>`}).join('');
   const rds=a.readings.map(r=>{const c=log.cnt[r.id]||0,has=audioKeys.has(r.id);
    return `<div class="card"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
    <div class="row" style="margin-top:8px"><button class="btn ghost sm cnt" data-a="cnt" data-rid="${r.id}">${c}/${r.count}</button><button class="btn ghost sm" data-a="cntr" data-rid="${r.id}">↺</button></div>
-   <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button><button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('');
+   <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button>${QMAP[r.id]&&!has?`<button class="btn sm" data-a="dl" data-rid="${r.id}" ${dlBusy.has(r.id)?'disabled':''}>${dlBusy.has(r.id)?'⏳ Mengunduh…':'⬇ Unduh audio'}</button>`:''}<button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('');
   const ql=S.set.last,qb=a.fri==='kahfi'?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readk">📖 Buka Surah Al-Kahfi${ql&&ql.s===18&&ql.a>1?' (lanjut ayat '+ql.a+')':''}</button>`:(a.id==='a_quran'||a.quran)?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readq">📖 ${ql?'Lanjut membaca: '+esc(qdata()[ql.s-1][2])+' ayat '+ql.a:'Mulai membaca dari Al-Fatihah'}</button>`:'';
   openSheet(`<div class="row"><div class="ico">${esc(a.ico||'•')}</div><div class="mid"><h2>${esc(a.name)}</h2><div class="sub"><span class="tm">${fmt(actMin(a,pt))}</span>${a.prayer?' · waktu '+PNAME[a.prayer]+' otomatis':''} · ${dateLabel(S.date)}</div></div><button class="btn ghost sm" data-a="close">Tutup</button></div>
   <div style="margin-top:12px">${qb}${subs}${rds}</div>
@@ -458,6 +458,20 @@ function renderBlkEd(){
 
 /* ============ Audio ============ */
 const player=new Audio();let playing=null,pendingRid=null;
+/* Unduh audio bacaan Qur'an (everyayah) dan simpan di HP (IndexedDB) */
+const QMAP={pak:[2,255,255],sak:[2,255,255],r_tak:[2,255,255],pik:[112,1,4],sik:[112,1,4],pfa:[113,1,5],sfa:[113,1,5],pna:[114,1,6],sna:[114,1,6],r_bq:[2,285,286]};
+const dlBusy=new Set(),dlTried=new Set();
+async function dlReading(rid,quiet){
+ const q=QMAP[rid];if(!q||dlBusy.has(rid))return;
+ if(!navigator.onLine){if(!quiet)toast('Tidak ada internet');return}
+ dlBusy.add(rid);dlTried.add(rid);if(S.sheet)renderSheet();
+ try{const parts=[],f=S.set.prec||'Alafasy_128kbps',p3=n=>String(n).padStart(3,'0');
+  for(let a=q[1];a<=q[2];a++){const r=await fetch('https://everyayah.com/data/'+f+'/'+p3(q[0])+p3(a)+'.mp3');if(!r.ok)throw new Error('http '+r.status);parts.push(await r.blob())}
+  const blob=new Blob(parts,{type:'audio/mpeg'});
+  await tx('audio','readwrite',s=>s.put(blob,rid));audioKeys.add(rid);if(!quiet)toast('Audio tersimpan di HP')
+ }catch(e){dlTried.delete(rid);if(!quiet)toast('Gagal mengunduh audio, coba lagi')}
+ dlBusy.delete(rid);if(S.sheet)renderSheet()}
+function autoDl(a){if(!a||S.set.autodl===false)return;for(const r of a.readings)if(QMAP[r.id]&&!audioKeys.has(r.id)&&!dlTried.has(r.id)&&!dlBusy.has(r.id))dlReading(r.id,true)}
 async function playRid(rid){
  if(playing===rid&&!player.paused){player.pause();return}
  if(playing!==rid){const b=await tx('audio','readonly',s=>s.get(rid)).catch(()=>null);if(!b){toast('Belum ada audio untuk bacaan ini');return}if(player.src)URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(b);playing=rid}
@@ -502,6 +516,7 @@ document.addEventListener('click',async ev=>{
   case'cnt':{const r=findReading(d.rid),l=getLog(S.date);l.cnt[d.rid]=((l.cnt[d.rid]||0)+1);if(l.cnt[d.rid]>r.count)l.cnt[d.rid]=r.count;if(l.cnt[d.rid]===r.count){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}persist();renderSheet();break}
   case'cntr':getLog(S.date).cnt[d.rid]=0;persist();renderSheet();break;
   case'play':playRid(d.rid);break;
+  case'dl':dlReading(d.rid,false);break;
   case'rate':{const r=[0.75,1,1.25,1.5];S.rate=r[(r.indexOf(S.rate)+1)%r.length];player.playbackRate=S.rate;renderSheet();break}
   case'loop':S.loop=!S.loop;player.loop=S.loop;renderSheet();break;
   case'pick':pendingRid=d.rid;$('#audioIn').click();break;
