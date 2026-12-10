@@ -125,7 +125,7 @@ async function tx(store,mode,fn){const db=await idb;return new Promise((res,rej)
 const kvGet=k=>tx('kv','readonly',s=>s.get(k));
 const kvSet=(k,v)=>tx('kv','readwrite',s=>s.put(v,k));
 let saveT;
-function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{if(memMode)return;kvSet('routine',S.routine).catch(()=>{});kvSet('logs',S.logs).catch(()=>{});kvSet('set',S.set).catch(()=>{})},150)}
+function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{if(memMode)return;kvSet('routine',plainRoutine()).catch(()=>{});kvSet('logs',S.logs).catch(()=>{});kvSet('set',S.set).catch(()=>{})},150)}
 
 /* ============ Rutinitas bawaan ============ */
 const R=(id,title,arab,arti,count)=>({id,title,arab,arti,count:count||1});
@@ -195,7 +195,17 @@ function actMin(a,pt){return a.prayer?(pt||ptimes())[a.prayer]:parseT(a.time)}
 function getLog(k){return S.logs[k]||(S.logs[k]={done:{},cnt:{},fin:[],total:0})}
 function actDone(log,a){return a.subs.length?a.subs.every(s=>log.done[a.id+':'+s.id]):!!log.done[a.id]}
 function subCount(log,a){return a.subs.filter(s=>log.done[a.id+':'+s.id]).length}
-function recompute(k){const l=getLog(k),acts=S.routine.acts;l.fin=acts.filter(a=>actDone(l,a)).map(a=>a.id);l.total=acts.length}
+/* Hari Jumat: Zuhur -> Sholat Jumat, Baca Qur'an -> Al-Kahfi (tampilan saja, tidak disimpan) */
+const isFri=k=>fromKey(k).getDay()===5;
+function plainAct(a){const c=JSON.parse(JSON.stringify(a));if(c._o){Object.assign(c,c._o);delete c._o}delete c.fri;return c}
+function plainRoutine(){return Object.assign({},S.routine,{acts:S.routine.acts.map(plainAct)})}
+function applyDay(k){if(!S.routine)return;const fri=isFri(k);for(const a of S.routine.acts){
+ if(a._o&&!fri){Object.assign(a,a._o);delete a._o;delete a.fri}
+ if(fri&&!a._o){
+  if(a.id==='a_zuhur'&&a.name==='Sholat Zuhur'){a._o={name:a.name,subs:a.subs};a.name='Sholat Jumat';a.fri='jumat';a.subs=[{id:'fj1',name:'Mendengarkan khutbah',ico:'',dur:0,desc:''},{id:'fj2',name:'Sholat Jumat (2 rakaat)',ico:'',dur:0,desc:''},{id:'fj3',name:"Ba'diyah Jumat (4 rakaat)",ico:'',dur:0,desc:''}]}
+  else if(a.id==='a_quran'&&a.name==="Membaca Al-Qur'an"){a._o={name:a.name,subs:a.subs};a.name='Membaca Surat Al-Kahfi';a.fri='kahfi';a.subs=[{id:'fk1',name:'Baca Surah Al-Kahfi',ico:'📖',dur:20,desc:'Sunnah dibaca pada hari Jumat'}]}
+ }}}
+function recompute(k){applyDay(k);const l=getLog(k),acts=S.routine.acts;l.fin=acts.filter(a=>actDone(l,a)).map(a=>a.id);l.total=acts.length}
 function dayPct(k){const l=S.logs[k];return l&&l.total?l.fin.length/l.total:0}
 function stats(){
  let pts=0,tot=0,full=0,subuh=0;const keys=Object.keys(S.logs).sort();
@@ -215,7 +225,7 @@ function dateLabel(k){const d=fromKey(k);return HARI[d.getDay()]+', '+d.getDate(
 
 /* ============ Render ============ */
 const TABS=[['today','🏠','Hari ini'],['atur','🧩','Atur'],['stat','🏅','Capaian'],['set','⚙️','Setelan']];
-function render(){
+function render(){applyDay(S.date);
  document.querySelector('nav').style.display=S.screen==='activity'?'':'none';
  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${S.tab===t[0]?'on':''}"><b>${t[1]}</b>${t[2]}</button>`).join('');
  const sc={home:vHome,prayer:vPrayer,qibla:vQibla,quran:vQuran,surah:vSurah,asma:vAsma}[S.screen];
@@ -406,7 +416,7 @@ function renderSheet(){
    return `<div class="card"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
    <div class="row" style="margin-top:8px"><button class="btn ghost sm cnt" data-a="cnt" data-rid="${r.id}">${c}/${r.count}</button><button class="btn ghost sm" data-a="cntr" data-rid="${r.id}">↺</button></div>
    <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button><button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('');
-  const ql=S.set.last,qb=(a.id==='a_quran'||a.quran)?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readq">📖 ${ql?'Lanjut membaca: '+esc(qdata()[ql.s-1][2])+' ayat '+ql.a:'Mulai membaca dari Al-Fatihah'}</button>`:'';
+  const ql=S.set.last,qb=a.fri==='kahfi'?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readk">📖 Buka Surah Al-Kahfi${ql&&ql.s===18&&ql.a>1?' (lanjut ayat '+ql.a+')':''}</button>`:(a.id==='a_quran'||a.quran)?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readq">📖 ${ql?'Lanjut membaca: '+esc(qdata()[ql.s-1][2])+' ayat '+ql.a:'Mulai membaca dari Al-Fatihah'}</button>`:'';
   openSheet(`<div class="row"><div class="ico">${esc(a.ico||'•')}</div><div class="mid"><h2>${esc(a.name)}</h2><div class="sub"><span class="tm">${fmt(actMin(a,pt))}</span>${a.prayer?' · waktu '+PNAME[a.prayer]+' otomatis':''} · ${dateLabel(S.date)}</div></div><button class="btn ghost sm" data-a="close">Tutup</button></div>
   <div style="margin-top:12px">${qb}${subs}${rds}</div>
   ${a.subs.length?`<div class="sub" style="margin:6px 0">${subCount(log,a)}/${a.subs.length} langkah selesai${dn?' ✓':''}</div>`:`<button class="btn" style="width:100%;margin-top:8px" data-a="chk" data-id="${a.id}">${dn?'✓ Selesai (ketuk untuk batal)':'Tandai selesai'}</button>`}`);
@@ -474,6 +484,7 @@ document.addEventListener('click',async ev=>{
   case'prate':{const r=[0.75,1,1.25,1.5];S.set.prate=r[(r.indexOf(S.set.prate)+1)%r.length];qau.playbackRate=S.set.prate;persist();updBar();break}
   case'go':stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
   case'qcompass':startCompass();break;
+  case'readk':{stopPlay();const l=S.set.last,k=l&&l.s===18;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=18;S.goto=k?l.a:0;S.screen='surah';render();if(!k)window.scrollTo(0,0);break}
   case'readq':{stopPlay();const l=S.set.last;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=l?l.s:1;S.goto=l?l.a:0;S.screen='surah';render();if(!l)window.scrollTo(0,0);break}
   case'surah':stopPlay();S.surah=+d.n;S.screen='surah';S.goto=+d.ay||0;render();if(!d.ay)window.scrollTo(0,0);break;
   case'bm':S.set.last={s:+d.n,a:+d.ay};persist();toast('Tersimpan: '+qdata()[+d.n-1][2]+' ayat '+d.ay);render();break;
@@ -496,7 +507,7 @@ document.addEventListener('click',async ev=>{
   case'pick':pendingRid=d.rid;$('#audioIn').click();break;
   case'adel':await tx('audio','readwrite',s=>s.delete(d.rid)).catch(()=>{});audioKeys.delete(d.rid);if(playing===d.rid){player.pause();playing=null}renderSheet();break;
   /* editor */
-  case'edit':ED=JSON.parse(JSON.stringify(S.routine.acts.find(x=>x.id===d.id)));S.sheet={type:'edit'};render();break;
+  case'edit':ED=plainAct(S.routine.acts.find(x=>x.id===d.id));S.sheet={type:'edit'};render();break;
   case'new':ED=newAct(d.b);S.sheet={type:'edit'};render();break;
   case'addsub':collectEd();ED.subs.push(S1('', '',0,''));renderEditor();break;
   case'delsub':collectEd();ED.subs.splice(+d.i,1);renderEditor();break;
@@ -514,7 +525,7 @@ document.addEventListener('click',async ev=>{
   /* setelan */
   case'gps':if(!navigator.geolocation){toast('GPS tidak tersedia, pilih kota manual');break}try{navigator.geolocation.getCurrentPosition(p=>{S.set.city='GPS';S.set.lat=p.coords.latitude;S.set.lng=p.coords.longitude;persist();render();toast('Lokasi diperbarui')},()=>toast('GPS ditolak atau tidak tersedia, pilih kota manual'),{timeout:10000})}catch(e){toast('GPS tidak tersedia, pilih kota manual')}break;
   case'notif':{S.set.notif=!S.set.notif;if(S.set.notif&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}persist();render();break}
-  case'export':S.sheet={type:'text',mode:'export',title:'Ekspor data',hint:'Salin teks ini atau unduh sebagai file untuk cadangan.',text:JSON.stringify({v:1,routine:S.routine,logs:S.logs,set:S.set})};render();break;
+  case'export':S.sheet={type:'text',mode:'export',title:'Ekspor data',hint:'Salin teks ini atau unduh sebagai file untuk cadangan.',text:JSON.stringify({v:1,routine:plainRoutine(),logs:S.logs,set:S.set})};render();break;
   case'import':S.sheet={type:'text',mode:'import',title:'Impor data',hint:'Tempel teks cadangan di bawah, atau pilih file. Data saat ini akan diganti.',text:''};render();break;
   case'copyx':{const t=$('#txt');t.select();try{await navigator.clipboard.writeText(t.value);toast('Tersalin')}catch(e){document.execCommand&&document.execCommand('copy');toast('Disalin, atau salin manual dari kotak')}break}
   case'dlx':{try{const b=new Blob([$('#txt').value],{type:'application/json'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='rutinitas-cadangan.json';l.click()}catch(e){toast('Unduhan tidak didukung di sini, gunakan Salin')}break}
