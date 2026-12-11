@@ -417,12 +417,12 @@ function renderSheet(){
   const subs=a.subs.map(s=>{const on=!!log.done[a.id+':'+s.id],k=a.id+':'+s.id;
    return `<div class="edrow"><div class="row"><button class="ck ${on?'on':''}" data-a="sub" data-id="${a.id}" data-sid="${s.id}">${on?'✓':''}</button><div class="mid"><div class="nm">${esc(s.ico||'')} ${esc(s.name)}</div>${s.desc?`<div class="sub">${esc(s.desc)}</div>`:''}</div>${s.dur&&!on?`<button class="btn ghost sm" data-a="timer" data-id="${a.id}" data-sid="${s.id}" data-min="${s.dur}"><span data-tm="${k}">⏱ ${s.dur} mnt</span></button>`:''}</div></div>`}).join('');
   const rds=a.readings.map(r=>{const c=log.cnt[r.id]||0,has=audioKeys.has(r.id);
-   return `<div class="card"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
+   return `<div class="card${pAll&&pAll.ids[pAll.i]===r.id?' playing':''}" id="rd-${r.id}"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
    <div class="row" style="margin-top:8px"><button class="btn ghost sm cnt" data-a="cnt" data-rid="${r.id}">${c}/${r.count}</button><button class="btn ghost sm" data-a="cntr" data-rid="${r.id}">↺</button></div>
    <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button>${hasDl(r.id)&&!has?`<button class="btn sm" data-a="dl" data-rid="${r.id}" ${dlBusy.has(r.id)?'disabled':''}>${dlBusy.has(r.id)?'⏳ Mengunduh…':'⬇ Unduh audio'}</button>`:''}<button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('');
   const ql=S.set.last,qb=a.fri==='kahfi'?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readk">📖 Buka Surah Al-Kahfi${ql&&ql.s===18&&ql.a>1?' (lanjut ayat '+ql.a+')':''}</button>`:(a.id==='a_quran'||a.quran)?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readq">📖 ${ql?'Lanjut membaca: '+esc(qdata()[ql.s-1][2])+' ayat '+ql.a:'Mulai membaca dari Al-Fatihah'}</button>`:'';
   openSheet(`<div class="row"><div class="ico">${esc(a.ico||'•')}</div><div class="mid"><h2>${esc(a.name)}</h2><div class="sub"><span class="tm">${fmt(actMin(a,pt))}</span>${a.prayer?' · waktu '+PNAME[a.prayer]+' otomatis':''} · ${dateLabel(S.date)}</div></div><button class="btn ghost sm" data-a="close">Tutup</button></div>
-  <div style="margin-top:12px">${qb}${subs}${rds}</div>
+  <div style="margin-top:12px">${qb}${subs}${allBar(a)}${rds}</div>
   ${a.subs.length?`<div class="sub" style="margin:6px 0">${subCount(log,a)}/${a.subs.length} langkah selesai${dn?' ✓':''}</div>`:`<button class="btn" style="width:100%;margin-top:8px" data-a="chk" data-id="${a.id}">${dn?'✓ Selesai (ketuk untuk batal)':'Tandai selesai'}</button>`}`);
  }else if(sh.type==='edit')renderEditor();
  else if(sh.type==='blk')renderBlkEd();
@@ -479,11 +479,28 @@ async function dlReading(rid,quiet){
  }catch(e){dlTried.delete(rid);if(!quiet)toast('Gagal mengunduh audio, coba lagi')}
  dlBusy.delete(rid);if(S.sheet)renderSheet()}
 function autoDl(a){if(!a||S.set.autodl===false)return;for(const r of a.readings)if(hasDl(r.id)&&!audioKeys.has(r.id)&&!dlTried.has(r.id)&&!dlBusy.has(r.id))dlReading(r.id,true)}
+let pAll=null;
+function allBar(a){if(a.readings.length<2)return'';const n=a.readings.filter(r=>audioKeys.has(r.id)).length;
+ if(pAll&&pAll.act===a.id){const pz=player.paused;return `<div class="card" style="border-color:var(--gold)"><b>Putar semua bacaan</b><div class="sub">Bacaan ${pAll.i+1} dari ${pAll.ids.length}</div><div class="mini"><button class="btn sm" data-a="allp">${pz?'▶ Lanjut':'⏸ Jeda'}</button><button class="btn ghost sm" data-a="allprev">⏮</button><button class="btn ghost sm" data-a="allnext">⏭</button><button class="btn ghost sm" data-a="allstop">⏹ Berhenti</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button></div></div>`}
+ return `<div class="card"><b>Putar semua bacaan</b><div class="sub">${n?n+' bacaan berurutan dari awal sampai akhir':'Audio belum tersedia, tunggu unduhan selesai'}</div><div class="mini"><button class="btn sm" data-a="allgo" data-id="${a.id}" ${n?'':'disabled'}>▶ Putar semua</button></div></div>`}
+async function playAllAt(i){
+ if(!pAll)return;if(i<0)i=0;
+ if(i>=pAll.ids.length){pAll=null;player.loop=S.loop;toast('Selesai memutar semua bacaan');if(S.sheet)renderSheet();return}
+ pAll.i=i;const rid=pAll.ids[i];
+ const b=await tx('audio','readonly',s=>s.get(rid)).catch(()=>null);if(!pAll)return;
+ if(!b)return playAllAt(i+1);
+ if(player.src)URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(b);playing=rid;player.loop=false;player.playbackRate=S.rate;
+ player.play().catch(()=>toast('Audio tidak dapat diputar'));
+ if(S.sheet){renderSheet();const e=document.getElementById('rd-'+rid);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}}
+function stopAll(){pAll=null;try{player.pause()}catch(e){}player.loop=S.loop;if(S.sheet)renderSheet()}
 async function playRid(rid){
+ if(pAll){pAll=null;player.loop=S.loop}
  if(playing===rid&&!player.paused){player.pause();return}
  if(playing!==rid){const b=await tx('audio','readonly',s=>s.get(rid)).catch(()=>null);if(!b){toast('Belum ada audio untuk bacaan ini');return}if(player.src)URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(b);playing=rid}
  player.playbackRate=S.rate;player.loop=S.loop;player.play().catch(()=>toast('Audio tidak dapat diputar'));
 }
+player.addEventListener('ended',()=>{if(pAll&&playing===pAll.ids[pAll.i])playAllAt(pAll.i+1)});
+player.addEventListener('pause',()=>{if(pAll&&S.sheet)renderSheet()});player.addEventListener('play',()=>{if(pAll&&S.sheet)renderSheet()});
 ['play','pause','ended'].forEach(e=>player.addEventListener(e,()=>{document.querySelectorAll('[data-a="play"]').forEach(b=>{b.textContent=(b.dataset.rid===playing&&!player.paused)?'⏸ Jeda':'▶ Putar'})}));
 $('#audioIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!pendingRid)return;try{await tx('audio','readwrite',s=>s.put(f,pendingRid));audioKeys.add(pendingRid);if(playing===pendingRid){player.pause();playing=null}toast('Audio tersimpan');renderSheet()}catch(err){toast('Gagal menyimpan audio')}};
 
@@ -523,9 +540,14 @@ document.addEventListener('click',async ev=>{
   case'cnt':{const r=findReading(d.rid),l=getLog(S.date);l.cnt[d.rid]=((l.cnt[d.rid]||0)+1);if(l.cnt[d.rid]>r.count)l.cnt[d.rid]=r.count;if(l.cnt[d.rid]===r.count){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}persist();renderSheet();break}
   case'cntr':getLog(S.date).cnt[d.rid]=0;persist();renderSheet();break;
   case'play':playRid(d.rid);break;
+  case'allgo':{const a=S.routine.acts.find(x=>x.id===d.id);if(!a)break;const ids=a.readings.map(r=>r.id).filter(id=>audioKeys.has(id));if(!ids.length){toast('Belum ada audio');break}pAll={ids,i:0,act:a.id};playAllAt(0);break}
+  case'allp':if(player.paused)player.play().catch(()=>{});else player.pause();break;
+  case'allprev':if(pAll)playAllAt(pAll.i-1);break;
+  case'allnext':if(pAll)playAllAt(pAll.i+1);break;
+  case'allstop':stopAll();break;
   case'dl':dlReading(d.rid,false);break;
   case'rate':{const r=[0.75,1,1.25,1.5];S.rate=r[(r.indexOf(S.rate)+1)%r.length];player.playbackRate=S.rate;renderSheet();break}
-  case'loop':S.loop=!S.loop;player.loop=S.loop;renderSheet();break;
+  case'loop':S.loop=!S.loop;player.loop=pAll?false:S.loop;renderSheet();break;
   case'pick':pendingRid=d.rid;$('#audioIn').click();break;
   case'adel':await tx('audio','readwrite',s=>s.delete(d.rid)).catch(()=>{});audioKeys.delete(d.rid);if(playing===d.rid){player.pause();playing=null}renderSheet();break;
   /* editor */
