@@ -232,7 +232,7 @@ const TABS=[['today','🏠','Hari ini'],['atur','🧩','Atur'],['stat','🏅','C
 function render(){applyDay(S.date);
  document.querySelector('nav').style.display=S.screen==='activity'?'':'none';
  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${S.tab===t[0]?'on':''}"><b>${t[1]}</b>${t[2]}</button>`).join('');
- const sc={home:vHome,prayer:vPrayer,qibla:vQibla,quran:vQuran,surah:vSurah,asma:vAsma}[S.screen];
+ const sc={home:vHome,prayer:vPrayer,qibla:vQibla,quran:vQuran,surah:vSurah,asma:vAsma,mosque:vMosque}[S.screen];
  $('#app').innerHTML=sc?sc():{today:vToday,atur:vAtur,stat:vStat,set:vSet}[S.tab]();
  if(S.screen==='qibla')updateCompass();
  if(S.screen==='surah'&&S.goto){const t=document.getElementById('v'+S.goto);S.goto=0;if(t)t.scrollIntoView({block:'start'});else window.scrollTo(0,0)}
@@ -252,7 +252,7 @@ function vHome(){
  const tile=(go,ico,t,sub,bg,w)=>w?`<button class="tile wide" data-a="go" data-v="${go}" style="background:${bg}"><span class="ti">${ico}</span><span class="tx"><b>${t}</b><small>${sub}</small></span></button>`:`<button class="tile" data-a="go" data-v="${go}" style="background:${bg}"><span class="ti">${ico}</span><b>${t}</b><small>${sub}</small></button>`;
  return `<div style="margin-bottom:12px"><small style="color:var(--mut)">Assalamu'alaikum 👋</small><h1 style="font-size:24px">Menu Utama</h1><div class="sub">${dateLabel(today())}${hijri()?' · '+hijri()+' (perkiraan)':''}</div></div>
  <div class="hero" style="margin-top:0"><div style="font-size:38px">🕌</div><div style="flex:1"><small>Sholat berikutnya · ${esc(S.set.city)}</small><div style="font-size:22px;font-weight:800">${PNAME[np[0]]} ${fmt(np[1])}</div><small>dalam ${countdown(np[2])}</small></div></div>
- <div class="tiles">${tile('activity','✅','Activity',done+'/'+tot+' selesai hari ini','linear-gradient(135deg,#0f766e,#14b8a6)')}${tile('quran','📖',"Al-Qur'an",S.set.last?'Lanjut: '+esc(qdata()[S.set.last.s-1][2])+' : '+S.set.last.a:'114 surah, terjemahan Indonesia','linear-gradient(135deg,#7c5a12,#d99a1e)')}${tile('qibla','🧭','Arah Kiblat','Kompas dan derajat','linear-gradient(135deg,#1e3a8a,#3b82f6)')}${tile('prayer','🕌','Jadwal Sholat','Hari ini di '+esc(S.set.city),'linear-gradient(135deg,#6d28d9,#a78bfa)')}${tile('asma','✨','Asmaul Husna',(S.set.asma||[]).length+' dari 99 sudah dihafal','linear-gradient(135deg,#be185d,#f472b6)',1)}</div>`;
+ <div class="tiles">${tile('activity','✅','Activity',done+'/'+tot+' selesai hari ini','linear-gradient(135deg,#0f766e,#14b8a6)')}${tile('quran','📖',"Al-Qur'an",S.set.last?'Lanjut: '+esc(qdata()[S.set.last.s-1][2])+' : '+S.set.last.a:'114 surah, terjemahan Indonesia','linear-gradient(135deg,#7c5a12,#d99a1e)')}${tile('qibla','🧭','Arah Kiblat','Kompas dan derajat','linear-gradient(135deg,#1e3a8a,#3b82f6)')}${tile('prayer','🕌','Jadwal Sholat','Hari ini di '+esc(S.set.city),'linear-gradient(135deg,#6d28d9,#a78bfa)')}${tile('asma','✨','Asmaul Husna',(S.set.asma||[]).length+' dari 99 sudah dihafal','linear-gradient(135deg,#be185d,#f472b6)',1)}${tile('mosque','🕋','Masjid Terdekat',S.set.mq?S.set.mq.list.length+' masjid terakhir ditemukan':'Cari masjid dan musholla di sekitar Anda','linear-gradient(135deg,#047857,#34d399)',1)}</div>`;
 }
 function vPrayer(){
  const pt=ptimes(today()),np=nextPrayer();
@@ -339,6 +339,37 @@ function aList(){
  if(!rows.length)return '<div class="card sub">Nama tidak ditemukan.</div>';
  return rows.map(x=>{const on=hf.has(x[0]);return `<div class="card" style="display:flex;gap:12px;align-items:center;${on?'border-color:var(--ok)':''}"><div class="ico" style="font-weight:800;font-size:14px">${x[0]}</div><div class="mid"><div class="arab" style="font-size:30px;margin:0;line-height:1.6;text-align:left;direction:rtl">${esc(x[1])}</div><div class="nm">${esc(x[2])}</div>${S.set.ahide&&!on?'<div class="sub">Arti disembunyikan (mode hafalan)</div>':`<div class="sub">${esc(x[3])}</div>`}</div><button class="ck ${on?'on':''}" data-a="ahafal" data-n="${x[0]}" aria-label="Tandai dihafal">${on?'✓':''}</button></div>`}).join('');
 }
+const MQ={busy:false,err:'',rad:(()=>{try{return +localStorage.getItem('mqrad')||3000}catch(e){return 3000}})()};
+const hav=(a,b,c,d)=>{const r=Math.PI/180,dp=(c-a)*r,dl=(d-b)*r,x=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+function vMosque(){
+ const m=S.set.mq,L=m?m.list:[];
+ const rads=[1000,3000,5000,10000];
+ return backBar('Masjid Terdekat')+`<div class="card"><div class="sub">Radius pencarian</div><div class="mini">${rads.map(r=>`<button class="btn ${MQ.rad===r?'':'ghost'} sm" data-a="mqrad" data-r="${r}">${r/1000} km</button>`).join('')}</div>
+ <button class="btn" style="width:100%;margin-top:10px" data-a="mqfind" ${MQ.busy?'disabled':''}>${MQ.busy?'⏳ Mencari…':'📍 Cari masjid di sekitar saya'}</button>
+ ${MQ.err?`<div class="sub" style="margin-top:8px;color:var(--red,#c2410c)">${esc(MQ.err)}</div>`:''}
+ ${m?`<div class="sub" style="margin-top:8px">${m.src==='gps'?'Dari lokasi GPS':'Dari lokasi kota '+esc(m.city||'')} · ${new Date(m.t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · radius ${m.rad/1000} km</div>`:''}</div>
+ ${m&&!L.length?'<div class="card"><div class="sub">Tidak ada masjid atau musholla yang tercatat dalam radius ini. Coba perbesar radius. Data berasal dari OpenStreetMap, jadi belum tentu lengkap.</div></div>':''}
+ ${L.map(x=>`<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div class="mid"><b>${esc(x.n)}</b><div class="sub">${x.k==='m'?'Musholla / surau':'Masjid'}${x.a?' · '+esc(x.a):''}</div></div><span class="tag">${fmtD(x.d)}</span></div><div class="mini"><a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${x.la},${x.lo}&travelmode=walking">🧭 Rute</a><a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.la},${x.lo}">🗺️ Peta</a></div></div>`).join('')}
+ <div class="sub">Data dari OpenStreetMap (butuh internet). Hasil terakhir tetap bisa dilihat tanpa internet. Cek jam buka dan kondisi masjid langsung bila perlu.</div>`}
+async function mqSearch(){
+ if(MQ.busy)return;MQ.busy=true;MQ.err='';render();
+ let la=S.set.lat,lo=S.set.lng,src='kota';
+ try{const p=await new Promise((ok,no)=>{if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(ok,no,{timeout:10000,maximumAge:60000,enableHighAccuracy:true})});la=p.coords.latitude;lo=p.coords.longitude;src='gps'}catch(e){MQ.err='GPS tidak tersedia atau ditolak, memakai lokasi kota '+S.set.city+'.'}
+ const q=`[out:json][timeout:25];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${MQ.rad},${la},${lo});out center tags 80;`;
+ let j=null;
+ for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;j=await r.json();break}catch(e){}
+ }
+ if(!j){MQ.busy=false;MQ.err=(MQ.err?MQ.err+' ':'')+'Gagal mengambil data masjid. Periksa internet lalu coba lagi.';render();return}
+ const seen=new Set(),L=[];
+ for(const e of j.elements||[]){const c=e.center||e,y=c.lat,x=c.lon;if(y==null||x==null)continue;const t=e.tags||{};
+  const nm=t.name||t['name:id']||'',k=/mushol|musol|surau|langgar|mosholla/i.test(nm+' '+(t.building||'')+' '+(t.denomination||''))?'m':'j';
+  const key=nm+'|'+y.toFixed(4)+'|'+x.toFixed(4);if(seen.has(key))continue;seen.add(key);
+  L.push({n:nm||(k==='m'?'Musholla (tanpa nama)':'Masjid (tanpa nama)'),k,la:+y.toFixed(6),lo:+x.toFixed(6),d:hav(la,lo,y,x),a:[t['addr:street'],t['addr:city']||t['addr:suburb']].filter(Boolean).join(', ')})}
+ L.sort((a,b)=>a.d-b.d);
+ S.set.mq={t:Date.now(),src,city:S.set.city,rad:MQ.rad,list:L.slice(0,30)};persist();
+ MQ.busy=false;render()}
 function vAsma(){
  const a=adata(),doy=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5),t=a[doy%99],hf=(S.set.asma||[]).length;
  return backBar('Asmaul Husna')+`<div class="hero" style="flex-direction:column;text-align:center;gap:4px"><small>Nama hari ini · ${t[0]} dari 99</small><div class="arab" style="margin:0;text-align:center;font-size:44px;line-height:1.5;color:#fff">${esc(t[1])}</div><b style="font-size:18px">${esc(t[2])}</b><small>${esc(t[3])}</small></div>
@@ -520,6 +551,8 @@ document.addEventListener('click',async ev=>{
   case'pnext':{if(pl.s!==S.surah){pl.s=S.surah;pl.n=0}const t=qdata()[S.surah-1][5].length;if(pl.n<t)playAyah(pl.n+1);break}
   case'prep':S.set.prep={off:'ayah',ayah:'surah',surah:'range',range:'off'}[S.set.prep];persist();updBar();if(S.set.prep==='range'){const t=qdata()[S.surah-1][5].length,r=getRange(S.surah,t);toast('Rentang: ayat '+r.a+' sampai '+r.b+'. Ubah angkanya di bawah.')}break;
   case'prate':{const r=[0.75,1,1.25,1.5];S.set.prate=r[(r.indexOf(S.set.prate)+1)%r.length];qau.playbackRate=S.set.prate;persist();updBar();break}
+  case'mqrad':MQ.rad=+d.r;try{localStorage.setItem('mqrad',MQ.rad)}catch(e){}render();break;
+  case'mqfind':mqSearch();break;
   case'go':stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
   case'qcompass':startCompass();break;
   case'readk':{stopPlay();const l=S.set.last,k=l&&l.s===18;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=18;S.goto=k?l.a:0;S.screen='surah';render();if(!k)window.scrollTo(0,0);break}
