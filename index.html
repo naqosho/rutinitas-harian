@@ -413,7 +413,9 @@ function vZikir(){
  if(!a)return backBar('Zikir')+'<div class="card">Aktivitas zikir tidak ditemukan.</div>';
  autoDl(a);const log=getLog(today()),pg=a.id==='a_zpagi';
  return backBar('Zikir Pagi / Petang')+`<div class="card"><div class="row" style="gap:8px"><button class="btn ${pg?'':'ghost'}" style="flex:1" data-a="zk" data-id="a_zpagi">Zikir Pagi</button><button class="btn ${pg?'ghost':''}" style="flex:1" data-a="zk" data-id="a_zpetang">Zikir Petang</button></div><div class="sub" style="margin-top:8px">Otomatis: jam 04.00 sampai 12.59 zikir pagi, selain itu zikir petang. Waktu sekarang membuka ${zkAuto()==='a_zpagi'?'zikir pagi':'zikir petang'}.</div></div>${allBar(a)}${rdCards(a,log)}`}
-const ahA=new Audio();let ahNow=0,ahAll=false;const AHDL={busy:false,done:0,fail:0};
+const ahA=new Audio();let ahNow=0,ahAll=false;
+const ahR=()=>{const r=S.set.ahr||{};let a=Math.min(99,Math.max(1,parseInt(r.a)||1)),b=Math.min(99,Math.max(1,parseInt(r.b)||99));if(a>b)[a,b]=[b,a];return{a,b,loop:!!r.loop}};
+const AHDL={busy:false,done:0,fail:0};
 const ahKey=n=>'ah'+String(n).padStart(3,'0');
 const ahCount=()=>{let c=0;for(let n=1;n<=99;n++)if(audioKeys.has(ahKey(n)))c++;return c};
 async function ahFetch(n){const k=ahKey(n);if(audioKeys.has(k))return true;try{const r=await fetch('audio/asmaul-husna/'+String(n).padStart(3,'0')+'.mp3?v=1');if(!r.ok)throw 0;const b=await r.blob();await tx('audio','readwrite',s=>s.put(b,k));audioKeys.add(k);return true}catch(e){return false}}
@@ -427,7 +429,7 @@ async function ahDownload(quiet){
 function ahPanel(){if(S.screen!=='asma')return;const e=document.getElementById('ahpanel');if(e)e.innerHTML=ahPanelHtml()}
 function ahPanelHtml(){const c=ahCount();
  if(AHDL.busy)return `<b>Mengunduh audio…</b><div class="sub">${c} dari 99 tersimpan</div><div class="pb" style="margin-top:6px"><i style="width:${c}%"></i></div>`;
- if(c>=99)return `<div class="row" style="justify-content:space-between"><div><b>Audio tersimpan di HP</b><div class="sub">99 nama, bisa diputar tanpa internet</div></div></div><div class="mini"><button class="btn sm" data-a="ahall">${ahAll&&!ahA.paused?'⏸ Jeda':'▶ Putar semua 99'}</button>${ahAll?'<button class="btn ghost sm" data-a="ahstop">⏹ Berhenti</button>':''}</div>`;
+ if(c>=99)return `<div class="row" style="justify-content:space-between"><div><b>Audio tersimpan di HP</b><div class="sub">99 nama, bisa diputar tanpa internet</div></div></div><div class="mini"><button class="btn sm" data-a="ahall">${ahAll&&!ahA.paused?'⏸ Jeda':ahAll?'▶ Lanjut':'▶ Putar nomor '+ahR().a+'–'+ahR().b}</button>${ahAll?'<button class="btn ghost sm" data-a="ahstop">⏹ Berhenti</button>':''}</div>`;
  return `<b>Audio belum lengkap</b><div class="sub">${c} dari 99 tersimpan. Unduh sekali saja (sekitar 4 MB), setelah itu diputar dari HP.</div><div class="mini"><button class="btn sm" data-a="ahdl">⬇ Unduh audio</button></div>`}
 function ahMark(){document.querySelectorAll('#alist .card').forEach(e=>e.classList.toggle('playing',e.id==='ah-'+ahNow));document.querySelectorAll('#alist .ahp').forEach(b=>{b.textContent=(+b.dataset.n===ahNow&&!ahA.paused)?'⏸':'▶'});ahPanel()}
 async function ahPlay(n,fromAll){
@@ -436,13 +438,14 @@ async function ahPlay(n,fromAll){
  if(ahA.src)URL.revokeObjectURL(ahA.src);ahA.src=URL.createObjectURL(b);ahNow=n;ahA.playbackRate=S.rate||1;
  ahA.play().catch(()=>toast('Audio tidak dapat diputar'));ahMark();
  const e=document.getElementById('ah-'+n);if(e&&fromAll)e.scrollIntoView({block:'center',behavior:'smooth'})}
-ahA.addEventListener('ended',()=>{if(ahAll&&ahNow<99){setTimeout(()=>{if(ahAll)ahPlay(ahNow+1,true)},350)}else{ahAll=false;ahNow=0;ahMark()}});
+ahA.addEventListener('ended',()=>{const r=ahR();if(ahAll&&ahNow<r.b){setTimeout(()=>{if(ahAll)ahPlay(ahNow+1,true)},350)}else if(ahAll&&r.loop){setTimeout(()=>{if(ahAll)ahPlay(r.a,true)},700)}else{ahAll=false;ahNow=0;ahMark()}});
 ahA.addEventListener('pause',ahMark);ahA.addEventListener('play',ahMark);
 function ahStop(){ahAll=false;try{ahA.pause()}catch(e){}ahNow=0;ahMark()}
 function vAsma(){
  const a=adata(),doy=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5),t=a[doy%99],hf=(S.set.asma||[]).length;
  return backBar('Asmaul Husna')+`<div class="hero" style="flex-direction:column;text-align:center;gap:4px"><small>Nama hari ini · ${t[0]} dari 99</small><div class="arab" style="margin:0;text-align:center;font-size:44px;line-height:1.5;color:var(--ink)">${esc(t[1])}</div><b style="font-size:18px">${esc(t[2])}</b><small>${esc(t[3])}</small></div>
  <div class="card" id="ahpanel">${ahPanelHtml()}</div>
+ <div class="card"><div class="lbl" style="margin-top:0">Rentang putar dan ulang</div><div class="row" style="gap:8px"><div style="flex:1"><label class="lbl" for="ahfrom">Dari nomor</label><input id="ahfrom" type="number" inputmode="numeric" min="1" max="99" value="${ahR().a}"></div><div style="flex:1"><label class="lbl" for="ahto">Sampai nomor</label><input id="ahto" type="number" inputmode="numeric" min="1" max="99" value="${ahR().b}"></div></div><div class="mini"><button class="btn ${ahR().loop?'':'ghost'} sm" data-a="ahloop">${ahR().loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button><button class="btn ghost sm" data-a="ahrst">Semua (1–99)</button></div><div class="sub" style="margin-top:6px">Contoh: dari 41 sampai 50 untuk memutar nomor 41–50. Jika Ulang nyala, rentang diputar berulang sampai dihentikan.</div></div>
  <div class="card"><div class="row" style="justify-content:space-between"><b>Hafalan</b><span class="sub">${hf} dari 99</span></div><div class="pb" style="margin-top:6px"><i style="width:${hf/99*100}%"></i></div><div class="mini"><button class="btn ghost sm" data-a="ahide">${S.set.ahide?'👁 Tampilkan semua arti':'🙈 Sembunyikan arti yang belum dihafal'}</button></div></div>
  <input id="asearch" placeholder="Cari nama atau arti (misalnya Rahman, pengampun, 99)" value="${esc(S.aq)}" style="margin-bottom:10px" autocomplete="off"><div id="alist">${aList()}</div>
  <div class="sub" style="margin-top:12px">Teks Arab dan transliterasi dari AlAdhan API (Islamic Network). Terjemahan Indonesia ditulis ringkas dan sebaiknya diperiksa kembali dengan rujukan Anda. Ketuk lingkaran di kanan nama untuk menandai sudah dihafal.</div>`;
@@ -633,7 +636,9 @@ document.addEventListener('click',async ev=>{
   case'bm':S.set.last={s:+d.n,a:+d.ay};persist();toast('Tersimpan: '+qdata()[+d.n-1][2]+' ayat '+d.ay);render();break;
   case'ahafal':{const n=+d.n,h=S.set.asma||(S.set.asma=[]),i=h.indexOf(n);if(i>=0)h.splice(i,1);else h.push(n);persist();$('#alist').innerHTML=aList();const hf=h.length;toast(hf+' dari 99 dihafal');break}
   case'ahplay':{const n=+d.n;if(ahNow===n&&!ahA.paused){ahAll=false;ahA.pause()}else{ahAll=false;ahPlay(n)}break}
-  case'ahall':{if(ahAll&&!ahA.paused){ahA.pause()}else if(ahAll&&ahA.paused&&ahA.src){ahA.play()}else{ahAll=true;ahPlay(ahNow>0&&ahNow<99?ahNow:1,true)}break}
+  case'ahall':{if(ahAll&&!ahA.paused){ahA.pause()}else if(ahAll&&ahA.paused&&ahA.src){ahA.play()}else{ahAll=true;ahPlay(ahR().a,true)}break}
+  case'ahloop':{const r=ahR();S.set.ahr={a:r.a,b:r.b,loop:!r.loop};persist();render();break}
+  case'ahrst':S.set.ahr={a:1,b:99,loop:ahR().loop};persist();render();break;
   case'ahstop':ahStop();break;
   case'ahdl':ahDownload(false);break;
   case'ahide':S.set.ahide=!S.set.ahide;persist();{const y=window.scrollY;render();window.scrollTo(0,y)}break;
@@ -688,7 +693,7 @@ document.addEventListener('click',async ev=>{
  }
 });
 document.addEventListener('input',e=>{if(e.target.id==='asearch'){S.aq=e.target.value;$('#alist').innerHTML=aList()}if(e.target.id==='qsearch'){S.q=e.target.value;$('#qlist').innerHTML=qList()}});
-document.addEventListener('change',e=>{if(e.target.id==='rfrom'||e.target.id==='rto'){const t=qdata()[S.surah-1][5].length,old=getRange(S.surah,t);let a=parseInt($('#rfrom').value),b=parseInt($('#rto').value);if(!(a>=1))a=old.a;if(!(b>=1))b=old.b;a=Math.min(a,t);b=Math.min(b,t);if(a>b){if(e.target.id==='rfrom')b=a;else a=b}S.set.pr={s:S.surah,a,b};persist();document.activeElement&&document.activeElement.blur();updBar();toast('Rentang: ayat '+a+' sampai '+b);return}if(e.target.id==='pmode'){const was=pl.on;S.set.pm=e.target.value;persist();if(was)playAyah(pl.n);else updBar()}if(e.target.id==='prec'){const was=pl.on&&S.set.pm!=='id';S.set.prec=e.target.value;persist();if(was)playAyah(pl.n);else updBar()}if(e.target.id==='city'){const c=e.target.value;if(CITIES[c]){S.set.city=c;S.set.lat=CITIES[c][0];S.set.lng=CITIES[c][1];persist();render()}}});
+document.addEventListener('change',e=>{if(e.target.id==='ahfrom'||e.target.id==='ahto'){const r=ahR();let a=parseInt($('#ahfrom').value),b=parseInt($('#ahto').value);if(!(a>=1))a=r.a;if(!(b>=1))b=r.b;a=Math.min(99,a);b=Math.min(99,b);if(a>b)[a,b]=[b,a];S.set.ahr={a,b,loop:r.loop};persist();$('#ahfrom').value=a;$('#ahto').value=b;ahPanel();toast('Rentang '+a+'–'+b)}if(e.target.id==='rfrom'||e.target.id==='rto'){const t=qdata()[S.surah-1][5].length,old=getRange(S.surah,t);let a=parseInt($('#rfrom').value),b=parseInt($('#rto').value);if(!(a>=1))a=old.a;if(!(b>=1))b=old.b;a=Math.min(a,t);b=Math.min(b,t);if(a>b){if(e.target.id==='rfrom')b=a;else a=b}S.set.pr={s:S.surah,a,b};persist();document.activeElement&&document.activeElement.blur();updBar();toast('Rentang: ayat '+a+' sampai '+b);return}if(e.target.id==='pmode'){const was=pl.on;S.set.pm=e.target.value;persist();if(was)playAyah(pl.n);else updBar()}if(e.target.id==='prec'){const was=pl.on&&S.set.pm!=='id';S.set.prec=e.target.value;persist();if(was)playAyah(pl.n);else updBar()}if(e.target.id==='city'){const c=e.target.value;if(CITIES[c]){S.set.city=c;S.set.lat=CITIES[c][0];S.set.lng=CITIES[c][1];persist();render()}}});
 $('#importIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)doImport(await f.text())};
 function doImport(txt){try{const o=JSON.parse(txt);if(!o.routine||!o.routine.blocks||!o.routine.acts)throw 0;S.routine=o.routine;S.logs=o.logs||{};S.set=Object.assign(S.set,o.set||{});persist();closeSheet();toast('Data diimpor')}catch(e){toast('Teks cadangan tidak valid')}}
 function findReading(rid){for(const a of S.routine.acts)for(const r of a.readings)if(r.id===rid)return r}
