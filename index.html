@@ -358,16 +358,17 @@ async function mqSearch(){
  try{const p=await new Promise((ok,no)=>{if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(ok,no,{timeout:10000,maximumAge:60000,enableHighAccuracy:true})});la=p.coords.latitude;lo=p.coords.longitude;src='gps'}catch(e){MQ.err='GPS '+(e&&e.code===1?'ditolak (izinkan lokasi untuk situs ini)':e&&e.code===3?'terlalu lama':'tidak tersedia')+', memakai lokasi kota '+S.set.city+'.'}
  const q=`[out:json][timeout:25];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${MQ.rad},${la},${lo});out center tags 80;`;
  let j=null;const why=[];
- for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
-  const h=u.split('/')[2];
-  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),22000);
-   const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(tm);
-   if(!r.ok){why.push(h+': HTTP '+r.status);continue}
-   const t=await r.text();let o;try{o=JSON.parse(t)}catch(e){why.push(h+': balasan bukan JSON');continue}
-   if(o.remark&&!(o.elements||[]).length&&/error|timeout|memory/i.test(o.remark)){why.push(h+': server sibuk');continue}
-   j=o;break}catch(e){why.push(h+': '+(e&&e.name==='AbortError'?'waktu habis':(e&&e.message)||'gagal'))}
- }
- if(!j){MQ.busy=false;MQ.err=(MQ.err?MQ.err+' ':'')+'Gagal mengambil data masjid ('+why.join('; ')+'). Periksa internet lalu coba lagi.';render();return}
+ const q2=`[out:json][timeout:20];(node["amenity"="place_of_worship"]["religion"="muslim"](around:${MQ.rad},${la},${lo});way["amenity"="place_of_worship"]["religion"="muslim"](around:${MQ.rad},${la},${lo}););out center tags 60;`;
+ const one=async u=>{const h=u.split('/')[2],ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),22000);
+  try{const r=await fetch(u+'?data='+encodeURIComponent(q2),{signal:ctl.signal});if(!r.ok)throw new Error(h+': HTTP '+r.status);const t=await r.text();let o;try{o=JSON.parse(t)}catch(e){throw new Error(h+': balasan bukan JSON')}
+   if(o.remark&&!(o.elements||[]).length&&/error|timeout|memory/i.test(o.remark))throw new Error(h+': server sibuk');return o}
+  catch(e){if(e.name==='AbortError')throw new Error(h+': waktu habis');throw e}finally{clearTimeout(tm)}};
+ try{j=await Promise.any(['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'].map(one))}catch(e){why.push(...(e.errors||[e]).map(x=>x.message))}
+ if(!j){/* cadangan: Nominatim (layanan OSM lain) */
+  try{const dl=MQ.rad/111320,dn=MQ.rad/(111320*Math.cos(la*Math.PI/180)),vb=[lo-dn,la+dl,lo+dn,la-dl].join(',');const els=[];
+   for(const kw of ['masjid','musholla']){const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&accept-language=id&viewbox='+vb+'&q='+kw);if(!r.ok)throw new Error('nominatim: HTTP '+r.status);for(const x of await r.json())els.push({lat:+x.lat,lon:+x.lon,tags:{name:x.name||(x.display_name||'').split(',')[0],building:kw==='musholla'?'musholla':''}})}
+   if(els.length)j={elements:els};else why.push('nominatim: kosong')}catch(e){why.push(e.message||'nominatim gagal')}}
+ if(!j){MQ.busy=false;MQ.err=(MQ.err?MQ.err+' ':'')+'Server data masjid sedang sibuk atau tidak terjangkau ('+why.join('; ')+'). Tunggu sebentar lalu coba lagi, atau kecilkan radius.';render();return}
  const seen=new Set(),L=[];
  for(const e of j.elements||[]){const c=e.center||e,y=c.lat,x=c.lon;if(y==null||x==null)continue;const t=e.tags||{};
   const nm=t.name||t['name:id']||'',k=/mushol|musol|surau|langgar|mosholla/i.test(nm+' '+(t.building||'')+' '+(t.denomination||''))?'m':'j';
