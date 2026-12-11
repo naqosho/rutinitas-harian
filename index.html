@@ -367,7 +367,7 @@ function aList(){
  const f=norm(S.aq),hf=new Set(S.set.asma||[]);
  const rows=adata().filter(x=>!f||String(x[0])===f||norm(x[2]).includes(f)||norm(x[3]).includes(f));
  if(!rows.length)return '<div class="card sub">Nama tidak ditemukan.</div>';
- return rows.map(x=>{const on=hf.has(x[0]);return `<div class="card" style="display:flex;gap:12px;align-items:center;${on?'border-color:var(--ok)':''}"><div class="ico" style="font-weight:800;font-size:14px">${x[0]}</div><div class="mid"><div class="arab" style="font-size:30px;margin:0;line-height:1.6;text-align:left;direction:rtl">${esc(x[1])}</div><div class="nm">${esc(x[2])}</div>${S.set.ahide&&!on?'<div class="sub">Arti disembunyikan (mode hafalan)</div>':`<div class="sub">${esc(x[3])}</div>`}</div><button class="ck ${on?'on':''}" data-a="ahafal" data-n="${x[0]}" aria-label="Tandai dihafal">${on?'✓':''}</button></div>`}).join('');
+ return rows.map(x=>{const on=hf.has(x[0]);return `<div class="card${ahNow===x[0]?' playing':''}" id="ah-${x[0]}" style="display:flex;gap:10px;align-items:center;${on?'border-color:var(--ok)':''}"><div class="ico" style="font-weight:800;font-size:14px">${x[0]}</div><div class="mid"><div class="arab" style="font-size:30px;margin:0;line-height:1.6;text-align:left;direction:rtl">${esc(x[1])}</div><div class="nm">${esc(x[2])}</div>${S.set.ahide&&!on?'<div class="sub">Arti disembunyikan (mode hafalan)</div>':`<div class="sub">${esc(x[3])}</div>`}</div><button class="pbtn ahp" data-a="ahplay" data-n="${x[0]}" aria-label="Putar ${esc(x[2])}" style="width:40px;height:40px;font-size:15px">${ahNow===x[0]&&!ahA.paused?'⏸':'▶'}</button><button class="ck ${on?'on':''}" data-a="ahafal" data-n="${x[0]}" aria-label="Tandai dihafal">${on?'✓':''}</button></div>`}).join('');
 }
 const MQ={busy:false,err:'',rad:(()=>{try{return +localStorage.getItem('mqrad')||3000}catch(e){return 3000}})()};
 const hav=(a,b,c,d)=>{const r=Math.PI/180,dp=(c-a)*r,dl=(d-b)*r,x=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
@@ -413,9 +413,36 @@ function vZikir(){
  if(!a)return backBar('Zikir')+'<div class="card">Aktivitas zikir tidak ditemukan.</div>';
  autoDl(a);const log=getLog(today()),pg=a.id==='a_zpagi';
  return backBar('Zikir Pagi / Petang')+`<div class="card"><div class="row" style="gap:8px"><button class="btn ${pg?'':'ghost'}" style="flex:1" data-a="zk" data-id="a_zpagi">Zikir Pagi</button><button class="btn ${pg?'ghost':''}" style="flex:1" data-a="zk" data-id="a_zpetang">Zikir Petang</button></div><div class="sub" style="margin-top:8px">Otomatis: jam 04.00 sampai 12.59 zikir pagi, selain itu zikir petang. Waktu sekarang membuka ${zkAuto()==='a_zpagi'?'zikir pagi':'zikir petang'}.</div></div>${allBar(a)}${rdCards(a,log)}`}
+const ahA=new Audio();let ahNow=0,ahAll=false;const AHDL={busy:false,done:0,fail:0};
+const ahKey=n=>'ah'+String(n).padStart(3,'0');
+const ahCount=()=>{let c=0;for(let n=1;n<=99;n++)if(audioKeys.has(ahKey(n)))c++;return c};
+async function ahFetch(n){const k=ahKey(n);if(audioKeys.has(k))return true;try{const r=await fetch('audio/asmaul-husna/'+String(n).padStart(3,'0')+'.mp3?v=1');if(!r.ok)throw 0;const b=await r.blob();await tx('audio','readwrite',s=>s.put(b,k));audioKeys.add(k);return true}catch(e){return false}}
+async function ahDownload(quiet){
+ if(AHDL.busy)return;if(!navigator.onLine){if(!quiet)toast('Tidak ada internet');return}
+ const todo=[];for(let n=1;n<=99;n++)if(!audioKeys.has(ahKey(n)))todo.push(n);if(!todo.length)return;
+ AHDL.busy=true;AHDL.done=0;AHDL.fail=0;ahPanel();
+ let i=0;const worker=async()=>{while(i<todo.length){const n=todo[i++];if(await ahFetch(n))AHDL.done++;else AHDL.fail++;ahPanel()}};
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ AHDL.busy=false;ahPanel();if(S.screen==='asma'&&!quiet)toast(AHDL.fail?'Sebagian audio gagal diunduh, coba lagi':'Audio tersimpan di HP')}
+function ahPanel(){if(S.screen!=='asma')return;const e=document.getElementById('ahpanel');if(e)e.innerHTML=ahPanelHtml()}
+function ahPanelHtml(){const c=ahCount();
+ if(AHDL.busy)return `<b>Mengunduh audio…</b><div class="sub">${c} dari 99 tersimpan</div><div class="pb" style="margin-top:6px"><i style="width:${c}%"></i></div>`;
+ if(c>=99)return `<div class="row" style="justify-content:space-between"><div><b>Audio tersimpan di HP</b><div class="sub">99 nama, bisa diputar tanpa internet</div></div></div><div class="mini"><button class="btn sm" data-a="ahall">${ahAll&&!ahA.paused?'⏸ Jeda':'▶ Putar semua 99'}</button>${ahAll?'<button class="btn ghost sm" data-a="ahstop">⏹ Berhenti</button>':''}</div>`;
+ return `<b>Audio belum lengkap</b><div class="sub">${c} dari 99 tersimpan. Unduh sekali saja (sekitar 4 MB), setelah itu diputar dari HP.</div><div class="mini"><button class="btn sm" data-a="ahdl">⬇ Unduh audio</button></div>`}
+function ahMark(){document.querySelectorAll('#alist .card').forEach(e=>e.classList.toggle('playing',e.id==='ah-'+ahNow));document.querySelectorAll('#alist .ahp').forEach(b=>{b.textContent=(+b.dataset.n===ahNow&&!ahA.paused)?'⏸':'▶'});ahPanel()}
+async function ahPlay(n,fromAll){
+ const k=ahKey(n);let b=await tx('audio','readonly',s=>s.get(k)).catch(()=>null);
+ if(!b){if(!navigator.onLine){toast('Audio belum diunduh dan tidak ada internet');ahAll=false;return}const ok=await ahFetch(n);if(!ok){toast('Gagal mengunduh audio');ahAll=false;ahMark();return}b=await tx('audio','readonly',s=>s.get(k)).catch(()=>null);if(!b)return}
+ if(ahA.src)URL.revokeObjectURL(ahA.src);ahA.src=URL.createObjectURL(b);ahNow=n;ahA.playbackRate=S.rate||1;
+ ahA.play().catch(()=>toast('Audio tidak dapat diputar'));ahMark();
+ const e=document.getElementById('ah-'+n);if(e&&fromAll)e.scrollIntoView({block:'center',behavior:'smooth'})}
+ahA.addEventListener('ended',()=>{if(ahAll&&ahNow<99){setTimeout(()=>{if(ahAll)ahPlay(ahNow+1,true)},350)}else{ahAll=false;ahNow=0;ahMark()}});
+ahA.addEventListener('pause',ahMark);ahA.addEventListener('play',ahMark);
+function ahStop(){ahAll=false;try{ahA.pause()}catch(e){}ahNow=0;ahMark()}
 function vAsma(){
  const a=adata(),doy=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5),t=a[doy%99],hf=(S.set.asma||[]).length;
  return backBar('Asmaul Husna')+`<div class="hero" style="flex-direction:column;text-align:center;gap:4px"><small>Nama hari ini · ${t[0]} dari 99</small><div class="arab" style="margin:0;text-align:center;font-size:44px;line-height:1.5;color:var(--ink)">${esc(t[1])}</div><b style="font-size:18px">${esc(t[2])}</b><small>${esc(t[3])}</small></div>
+ <div class="card" id="ahpanel">${ahPanelHtml()}</div>
  <div class="card"><div class="row" style="justify-content:space-between"><b>Hafalan</b><span class="sub">${hf} dari 99</span></div><div class="pb" style="margin-top:6px"><i style="width:${hf/99*100}%"></i></div><div class="mini"><button class="btn ghost sm" data-a="ahide">${S.set.ahide?'👁 Tampilkan semua arti':'🙈 Sembunyikan arti yang belum dihafal'}</button></div></div>
  <input id="asearch" placeholder="Cari nama atau arti (misalnya Rahman, pengampun, 99)" value="${esc(S.aq)}" style="margin-bottom:10px" autocomplete="off"><div id="alist">${aList()}</div>
  <div class="sub" style="margin-top:12px">Teks Arab dan transliterasi dari AlAdhan API (Islamic Network). Terjemahan Indonesia ditulis ringkas dan sebaiknya diperiksa kembali dengan rujukan Anda. Ketuk lingkaran di kanan nama untuk menandai sudah dihafal.</div>`;
@@ -598,13 +625,17 @@ document.addEventListener('click',async ev=>{
   case'mqrad':MQ.rad=+d.r;try{localStorage.setItem('mqrad',MQ.rad)}catch(e){}render();break;
   case'mqfind':mqSearch();break;
   case'zk':S.zk=d.id;render();break;
-  case'go':if(d.v==='zikir'){S.zk=zkAuto();S.date=today()}stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
+  case'go':if(S.screen==='asma'&&d.v!=='asma')ahStop();if(d.v==='asma'&&S.set.autodl!==false)setTimeout(()=>ahDownload(true),300);if(d.v==='zikir'){S.zk=zkAuto();S.date=today()}stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
   case'qcompass':startCompass();break;
   case'readk':{stopPlay();const l=S.set.last,k=l&&l.s===18;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=18;S.goto=k?l.a:0;S.screen='surah';render();if(!k)window.scrollTo(0,0);break}
   case'readq':{stopPlay();const l=S.set.last;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=l?l.s:1;S.goto=l?l.a:0;S.screen='surah';render();if(!l)window.scrollTo(0,0);break}
   case'surah':stopPlay();S.surah=+d.n;S.screen='surah';S.goto=+d.ay||0;render();if(!d.ay)window.scrollTo(0,0);break;
   case'bm':S.set.last={s:+d.n,a:+d.ay};persist();toast('Tersimpan: '+qdata()[+d.n-1][2]+' ayat '+d.ay);render();break;
   case'ahafal':{const n=+d.n,h=S.set.asma||(S.set.asma=[]),i=h.indexOf(n);if(i>=0)h.splice(i,1);else h.push(n);persist();$('#alist').innerHTML=aList();const hf=h.length;toast(hf+' dari 99 dihafal');break}
+  case'ahplay':{const n=+d.n;if(ahNow===n&&!ahA.paused){ahAll=false;ahA.pause()}else{ahAll=false;ahPlay(n)}break}
+  case'ahall':{if(ahAll&&!ahA.paused){ahA.pause()}else if(ahAll&&ahA.paused&&ahA.src){ahA.play()}else{ahAll=true;ahPlay(ahNow>0&&ahNow<99?ahNow:1,true)}break}
+  case'ahstop':ahStop();break;
+  case'ahdl':ahDownload(false);break;
   case'ahide':S.set.ahide=!S.set.ahide;persist();{const y=window.scrollY;render();window.scrollTo(0,y)}break;
   case'qfont':S.set.qsize=Math.max(20,Math.min(54,S.set.qsize+(+d.v)));persist();{const y=window.scrollY;render();window.scrollTo(0,y)}break;
   case'qtr':S.set.qtr=!S.set.qtr;persist();{const y=window.scrollY;render();window.scrollTo(0,y)}break;
