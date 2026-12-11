@@ -1,4 +1,4 @@
-const CACHE = 'rutinitas-v14';
+const CACHE = 'rutinitas-v16';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -17,6 +17,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  if (new URL(req.url).origin !== self.location.origin) return; // permintaan ke situs lain (mis. data masjid) tidak dicegat
   if (req.headers.has('range') || /\.mp3(\?|$)/.test(req.url)) return; // audio murottal tidak disimpan
   const isPage = req.mode === 'navigate' || req.url.endsWith('/index.html');
   const save = res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); return res; };

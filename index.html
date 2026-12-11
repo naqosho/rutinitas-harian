@@ -355,13 +355,19 @@ function vMosque(){
 async function mqSearch(){
  if(MQ.busy)return;MQ.busy=true;MQ.err='';render();
  let la=S.set.lat,lo=S.set.lng,src='kota';
- try{const p=await new Promise((ok,no)=>{if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(ok,no,{timeout:10000,maximumAge:60000,enableHighAccuracy:true})});la=p.coords.latitude;lo=p.coords.longitude;src='gps'}catch(e){MQ.err='GPS tidak tersedia atau ditolak, memakai lokasi kota '+S.set.city+'.'}
+ try{const p=await new Promise((ok,no)=>{if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(ok,no,{timeout:10000,maximumAge:60000,enableHighAccuracy:true})});la=p.coords.latitude;lo=p.coords.longitude;src='gps'}catch(e){MQ.err='GPS '+(e&&e.code===1?'ditolak (izinkan lokasi untuk situs ini)':e&&e.code===3?'terlalu lama':'tidak tersedia')+', memakai lokasi kota '+S.set.city+'.'}
  const q=`[out:json][timeout:25];nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${MQ.rad},${la},${lo});out center tags 80;`;
- let j=null;
- for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;j=await r.json();break}catch(e){}
+ let j=null;const why=[];
+ for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
+  const h=u.split('/')[2];
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),22000);
+   const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(tm);
+   if(!r.ok){why.push(h+': HTTP '+r.status);continue}
+   const t=await r.text();let o;try{o=JSON.parse(t)}catch(e){why.push(h+': balasan bukan JSON');continue}
+   if(o.remark&&!(o.elements||[]).length&&/error|timeout|memory/i.test(o.remark)){why.push(h+': server sibuk');continue}
+   j=o;break}catch(e){why.push(h+': '+(e&&e.name==='AbortError'?'waktu habis':(e&&e.message)||'gagal'))}
  }
- if(!j){MQ.busy=false;MQ.err=(MQ.err?MQ.err+' ':'')+'Gagal mengambil data masjid. Periksa internet lalu coba lagi.';render();return}
+ if(!j){MQ.busy=false;MQ.err=(MQ.err?MQ.err+' ':'')+'Gagal mengambil data masjid ('+why.join('; ')+'). Periksa internet lalu coba lagi.';render();return}
  const seen=new Set(),L=[];
  for(const e of j.elements||[]){const c=e.center||e,y=c.lat,x=c.lon;if(y==null||x==null)continue;const t=e.tags||{};
   const nm=t.name||t['name:id']||'',k=/mushol|musol|surau|langgar|mosholla/i.test(nm+' '+(t.building||'')+' '+(t.denomination||''))?'m':'j';
