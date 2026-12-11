@@ -255,13 +255,14 @@ compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
 spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/><circle cx="12" cy="12" r="2"/>',
 pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+beads:'<circle cx="12" cy="5" r="2"/><circle cx="6.5" cy="9" r="2"/><circle cx="17.5" cy="9" r="2"/><circle cx="7.5" cy="15.5" r="2"/><circle cx="16.5" cy="15.5" r="2"/><path d="M12 17.5V22"/><circle cx="12" cy="19" r="0.6"/>',
 mosque:'<path d="M12 2c1 1.5 1 3 0 4-1-1-1-2.5 0-4z"/><path d="M6 21v-8a6 6 0 0 1 12 0v8"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>'};
 const svgI=(n,w)=>`<svg viewBox="0 0 24 24" width="${w||22}" height="${w||22}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 const TABS=[['today',svgI('home'),'Hari ini'],['atur',svgI('grid'),'Atur'],['stat',svgI('award'),'Capaian'],['set',svgI('cog'),'Setelan']];
 function render(){applyDay(S.date);
  document.querySelector('nav').style.display=S.screen==='activity'?'':'none';
  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${S.tab===t[0]?'on':''}"><b>${t[1]}</b>${t[2]}</button>`).join('');
- const sc={home:vHome,prayer:vPrayer,qibla:vQibla,quran:vQuran,surah:vSurah,asma:vAsma,mosque:vMosque}[S.screen];
+ const sc={home:vHome,prayer:vPrayer,qibla:vQibla,quran:vQuran,surah:vSurah,asma:vAsma,mosque:vMosque,zikir:vZikir}[S.screen];
  $('#app').innerHTML=sc?sc():{today:vToday,atur:vAtur,stat:vStat,set:vSet}[S.tab]();
  if(S.screen==='qibla')updateCompass();
  if(S.screen==='surah'&&S.goto){const t=document.getElementById('v'+S.goto);S.goto=0;if(t)t.scrollIntoView({block:'start'});else window.scrollTo(0,0)}
@@ -281,7 +282,7 @@ function vHome(){
  const tile=(go,ico,t,sub,ac,w)=>w?`<button class="tile wide" data-a="go" data-v="${go}" style="--ac:${ac}"><span class="ti">${svgI(ico,26)}</span><span class="tx"><b>${t}</b><small>${sub}</small></span></button>`:`<button class="tile" data-a="go" data-v="${go}" style="--ac:${ac}"><span class="ti">${svgI(ico,26)}</span><b>${t}</b><small>${sub}</small></button>`;
  return `<div style="margin-bottom:12px"><small style="color:var(--mut)">Assalamu'alaikum 👋</small><h1 style="font-size:24px">Menu Utama</h1><div class="sub">${dateLabel(today())}${hijri()?' · '+hijri()+' (perkiraan)':''}</div></div>
  <div class="hero" style="margin-top:0"><div style="color:var(--pri);flex:none">${svgI('mosque',44)}</div><div style="flex:1;position:relative;z-index:1"><small>Sholat berikutnya · ${esc(S.set.city)}</small><div class="big">${PNAME[np[0]]} ${fmt(np[1])}</div><small>dalam ${countdown(np[2])}</small></div></div>
- <div class="tiles">${tile('activity','check','Activity',done+'/'+tot+' selesai hari ini','#22d3c5')}${tile('quran','book',"Al-Qur'an",S.set.last?'Lanjut: '+esc(qdata()[S.set.last.s-1][2])+' : '+S.set.last.a:'114 surah, terjemahan Indonesia','#f5c451')}${tile('qibla','compass','Arah Kiblat','Kompas dan derajat','#60a5fa')}${tile('prayer','clock','Jadwal Sholat','Hari ini di '+esc(S.set.city),'#a78bfa')}${tile('asma','spark','Asmaul Husna',(S.set.asma||[]).length+' dari 99 sudah dihafal','#f472b6',1)}${tile('mosque','mosque','Masjid Terdekat',S.set.mq?S.set.mq.list.length+' masjid terakhir ditemukan':'Cari masjid dan musholla di sekitar Anda','#34d399',1)}</div>`;
+ <div class="tiles">${tile('activity','check','Activity',done+'/'+tot+' selesai hari ini','#22d3c5')}${tile('quran','book',"Al-Qur'an",S.set.last?'Lanjut: '+esc(qdata()[S.set.last.s-1][2])+' : '+S.set.last.a:'114 surah, terjemahan Indonesia','#f5c451')}${tile('qibla','compass','Arah Kiblat','Kompas dan derajat','#60a5fa')}${tile('prayer','clock','Jadwal Sholat','Hari ini di '+esc(S.set.city),'#a78bfa')}${tile('asma','spark','Asmaul Husna',(S.set.asma||[]).length+' dari 99 sudah dihafal','#f472b6',1)}${tile('zikir','beads',zkAuto()==='a_zpagi'?'Zikir Pagi':'Zikir Petang',zkAuto()==='a_zpagi'?'Dibuka otomatis sesuai waktu · bisa ganti ke petang':'Dibuka otomatis sesuai waktu · bisa ganti ke pagi','#fb923c',1)}${tile('mosque','mosque','Masjid Terdekat',S.set.mq?S.set.mq.list.length+' masjid terakhir ditemukan':'Cari masjid dan musholla di sekitar Anda','#34d399',1)}</div>`;
 }
 function vPrayer(){
  const pt=ptimes(today()),np=nextPrayer();
@@ -406,6 +407,12 @@ async function mqSearch(){
  L.sort((a,b)=>a.d-b.d);
  S.set.mq={t:Date.now(),src,city:S.set.city,rad:MQ.rad,list:L.slice(0,30)};persist();
  MQ.busy=false;render()}
+const zkAuto=()=>{const h=new Date().getHours();return h>=4&&h<=12?'a_zpagi':'a_zpetang'};
+function vZikir(){
+ const id=S.zk||(S.zk=zkAuto()),a=S.routine.acts.find(x=>x.id===id)||S.routine.acts.find(x=>x.id==='a_zpagi');
+ if(!a)return backBar('Zikir')+'<div class="card">Aktivitas zikir tidak ditemukan.</div>';
+ autoDl(a);const log=getLog(today()),pg=a.id==='a_zpagi';
+ return backBar('Zikir Pagi / Petang')+`<div class="card"><div class="row" style="gap:8px"><button class="btn ${pg?'':'ghost'}" style="flex:1" data-a="zk" data-id="a_zpagi">Zikir Pagi</button><button class="btn ${pg?'ghost':''}" style="flex:1" data-a="zk" data-id="a_zpetang">Zikir Petang</button></div><div class="sub" style="margin-top:8px">Otomatis: jam 04.00 sampai 12.59 zikir pagi, selain itu zikir petang. Waktu sekarang membuka ${zkAuto()==='a_zpagi'?'zikir pagi':'zikir petang'}.</div></div>${allBar(a)}${rdCards(a,log)}`}
 function vAsma(){
  const a=adata(),doy=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5),t=a[doy%99],hf=(S.set.asma||[]).length;
  return backBar('Asmaul Husna')+`<div class="hero" style="flex-direction:column;text-align:center;gap:4px"><small>Nama hari ini · ${t[0]} dari 99</small><div class="arab" style="margin:0;text-align:center;font-size:44px;line-height:1.5;color:var(--ink)">${esc(t[1])}</div><b style="font-size:18px">${esc(t[2])}</b><small>${esc(t[3])}</small></div>
@@ -476,17 +483,18 @@ function vSet(){
 }
 
 /* ============ Sheet: detail aktivitas ============ */
+function rdCards(a,log){return a.readings.map(r=>{const c=log.cnt[r.id]||0,has=audioKeys.has(r.id);
+   return `<div class="card${pAll&&pAll.ids[pAll.i]===r.id?' playing':''}" id="rd-${r.id}"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
+   <div class="row" style="margin-top:8px"><button class="btn ghost sm cnt" data-a="cnt" data-rid="${r.id}">${c}/${r.count}</button><button class="btn ghost sm" data-a="cntr" data-rid="${r.id}">↺</button></div>
+   <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button>${hasDl(r.id)&&!has?`<button class="btn sm" data-a="dl" data-rid="${r.id}" ${dlBusy.has(r.id)?'disabled':''}>${dlBusy.has(r.id)?'⏳ Mengunduh…':'⬇ Unduh audio'}</button>`:''}<button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('')}
 function renderSheet(){
- const sh=S.sheet;if(!sh)return;
+ const sh=S.sheet;if(!sh){if(S.screen==='zikir')render();return}
  if(sh.type==='act'){
   const a=S.routine.acts.find(x=>x.id===sh.id);if(!a){closeSheet();return}autoDl(a);
   const log=getLog(S.date),pt=ptimes(),dn=actDone(log,a);
   const subs=a.subs.map(s=>{const on=!!log.done[a.id+':'+s.id],k=a.id+':'+s.id;
    return `<div class="edrow"><div class="row"><button class="ck ${on?'on':''}" data-a="sub" data-id="${a.id}" data-sid="${s.id}">${on?'✓':''}</button><div class="mid"><div class="nm">${esc(s.ico||'')} ${esc(s.name)}</div>${s.desc?`<div class="sub">${esc(s.desc)}</div>`:''}</div>${s.dur&&!on?`<button class="btn ghost sm" data-a="timer" data-id="${a.id}" data-sid="${s.id}" data-min="${s.dur}"><span data-tm="${k}">⏱ ${s.dur} mnt</span></button>`:''}</div></div>`}).join('');
-  const rds=a.readings.map(r=>{const c=log.cnt[r.id]||0,has=audioKeys.has(r.id);
-   return `<div class="card${pAll&&pAll.ids[pAll.i]===r.id?' playing':''}" id="rd-${r.id}"><b>${esc(r.title)}</b><div class="arab">${esc(r.arab)}</div><div class="arti">${esc(r.arti)}</div>
-   <div class="row" style="margin-top:8px"><button class="btn ghost sm cnt" data-a="cnt" data-rid="${r.id}">${c}/${r.count}</button><button class="btn ghost sm" data-a="cntr" data-rid="${r.id}">↺</button></div>
-   <div class="mini"><button class="btn sm" data-a="play" data-rid="${r.id}">${playing===r.id&&!player.paused?'⏸ Jeda':'▶ Putar'}</button><button class="btn ghost sm" data-a="rate">${S.rate}x</button><button class="btn ghost sm" data-a="loop">${S.loop?'🔁 Ulang: nyala':'🔁 Ulang: mati'}</button>${hasDl(r.id)&&!has?`<button class="btn sm" data-a="dl" data-rid="${r.id}" ${dlBusy.has(r.id)?'disabled':''}>${dlBusy.has(r.id)?'⏳ Mengunduh…':'⬇ Unduh audio'}</button>`:''}<button class="btn ghost sm" data-a="pick" data-rid="${r.id}">${has?'Ganti audio':'+ Audio MP3'}</button>${has?`<button class="btn ghost sm" data-a="adel" data-rid="${r.id}">🗑</button>`:''}</div>${has?'':'<div class="sub" style="margin-top:6px">Belum ada audio. Tambahkan file MP3 bacaan untuk memutarnya.</div>'}</div>`}).join('');
+  const rds=rdCards(a,log);
   const ql=S.set.last,qb=a.fri==='kahfi'?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readk">📖 Buka Surah Al-Kahfi${ql&&ql.s===18&&ql.a>1?' (lanjut ayat '+ql.a+')':''}</button>`:(a.id==='a_quran'||a.quran)?`<button class="btn" style="width:100%;margin-bottom:10px" data-a="readq">📖 ${ql?'Lanjut membaca: '+esc(qdata()[ql.s-1][2])+' ayat '+ql.a:'Mulai membaca dari Al-Fatihah'}</button>`:'';
   openSheet(`<div class="row"><div class="ico">${esc(a.ico||'•')}</div><div class="mid"><h2>${esc(a.name)}</h2><div class="sub"><span class="tm">${fmt(actMin(a,pt))}</span>${a.prayer?' · waktu '+PNAME[a.prayer]+' otomatis':''} · ${dateLabel(S.date)}</div></div><button class="btn ghost sm" data-a="close">Tutup</button></div>
   <div style="margin-top:12px">${qb}${subs}${allBar(a)}${rds}</div>
@@ -538,13 +546,13 @@ const dlBusy=new Set(),dlTried=new Set();
 async function dlReading(rid,quiet){
  const q=QMAP[rid];if((!q&&!AMAP.has(rid))||dlBusy.has(rid))return;
  if(!navigator.onLine){if(!quiet)toast('Tidak ada internet');return}
- dlBusy.add(rid);dlTried.add(rid);if(S.sheet)renderSheet();
+ dlBusy.add(rid);dlTried.add(rid);if(S.sheet||S.screen==='zikir')renderSheet();
  try{if(AMAP.has(rid)){const r=await fetch(aurl(rid));if(!r.ok)throw new Error('http '+r.status);const blob=await r.blob();await tx('audio','readwrite',s=>s.put(blob,rid));audioKeys.add(rid);if(!quiet)toast('Audio tersimpan di HP')}else{const parts=[],f=S.set.prec||'Alafasy_128kbps',p3=n=>String(n).padStart(3,'0');if(q[3]){const r0=await fetch('https://everyayah.com/data/'+f+'/001001.mp3');if(!r0.ok)throw new Error('http '+r0.status);parts.push(await r0.blob())}
   for(let a=q[1];a<=q[2];a++){const r=await fetch('https://everyayah.com/data/'+f+'/'+p3(q[0])+p3(a)+'.mp3');if(!r.ok)throw new Error('http '+r.status);parts.push(await r.blob())}
   const blob=new Blob(parts,{type:'audio/mpeg'});
   await tx('audio','readwrite',s=>s.put(blob,rid));audioKeys.add(rid);if(!quiet)toast('Audio tersimpan di HP')}
  }catch(e){dlTried.delete(rid);if(!quiet)toast('Gagal mengunduh audio, coba lagi')}
- dlBusy.delete(rid);if(S.sheet)renderSheet()}
+ dlBusy.delete(rid);if(S.sheet||S.screen==='zikir')renderSheet()}
 function autoDl(a){if(!a||S.set.autodl===false)return;for(const r of a.readings)if(hasDl(r.id)&&!audioKeys.has(r.id)&&!dlTried.has(r.id)&&!dlBusy.has(r.id))dlReading(r.id,true)}
 let pAll=null;
 function allBar(a){if(a.readings.length<2)return'';const n=a.readings.filter(r=>audioKeys.has(r.id)).length;
@@ -552,14 +560,14 @@ function allBar(a){if(a.readings.length<2)return'';const n=a.readings.filter(r=>
  return `<div class="card"><b>Putar semua bacaan</b><div class="sub">${n?n+' bacaan berurutan dari awal sampai akhir':'Audio belum tersedia, tunggu unduhan selesai'}</div><div class="mini"><button class="btn sm" data-a="allgo" data-id="${a.id}" ${n?'':'disabled'}>▶ Putar semua</button></div></div>`}
 async function playAllAt(i){
  if(!pAll)return;if(i<0)i=0;
- if(i>=pAll.ids.length){pAll=null;player.loop=S.loop;toast('Selesai memutar semua bacaan');if(S.sheet)renderSheet();return}
+ if(i>=pAll.ids.length){pAll=null;player.loop=S.loop;toast('Selesai memutar semua bacaan');if(S.sheet||S.screen==='zikir')renderSheet();return}
  pAll.i=i;const rid=pAll.ids[i];
  const b=await tx('audio','readonly',s=>s.get(rid)).catch(()=>null);if(!pAll)return;
  if(!b)return playAllAt(i+1);
  if(player.src)URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(b);playing=rid;player.loop=false;player.playbackRate=S.rate;
  player.play().catch(()=>toast('Audio tidak dapat diputar'));
- if(S.sheet){renderSheet();const e=document.getElementById('rd-'+rid);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}}
-function stopAll(){pAll=null;try{player.pause()}catch(e){}player.loop=S.loop;if(S.sheet)renderSheet()}
+ if(S.sheet||S.screen==='zikir'){renderSheet();const e=document.getElementById('rd-'+rid);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}}
+function stopAll(){pAll=null;try{player.pause()}catch(e){}player.loop=S.loop;if(S.sheet||S.screen==='zikir')renderSheet()}
 async function playRid(rid){
  if(pAll){pAll=null;player.loop=S.loop}
  if(playing===rid&&!player.paused){player.pause();return}
@@ -567,7 +575,7 @@ async function playRid(rid){
  player.playbackRate=S.rate;player.loop=S.loop;player.play().catch(()=>toast('Audio tidak dapat diputar'));
 }
 player.addEventListener('ended',()=>{if(pAll&&playing===pAll.ids[pAll.i])playAllAt(pAll.i+1)});
-player.addEventListener('pause',()=>{if(pAll&&S.sheet)renderSheet()});player.addEventListener('play',()=>{if(pAll&&S.sheet)renderSheet()});
+player.addEventListener('pause',()=>{if(pAll&&(S.sheet||S.screen==='zikir'))renderSheet()});player.addEventListener('play',()=>{if(pAll&&(S.sheet||S.screen==='zikir'))renderSheet()});
 ['play','pause','ended'].forEach(e=>player.addEventListener(e,()=>{document.querySelectorAll('[data-a="play"]').forEach(b=>{b.textContent=(b.dataset.rid===playing&&!player.paused)?'⏸ Jeda':'▶ Putar'})}));
 $('#audioIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!pendingRid)return;try{await tx('audio','readwrite',s=>s.put(f,pendingRid));audioKeys.add(pendingRid);if(playing===pendingRid){player.pause();playing=null}toast('Audio tersimpan');renderSheet()}catch(err){toast('Gagal menyimpan audio')}};
 
@@ -589,7 +597,8 @@ document.addEventListener('click',async ev=>{
   case'prate':{const r=[0.75,1,1.25,1.5];S.set.prate=r[(r.indexOf(S.set.prate)+1)%r.length];qau.playbackRate=S.set.prate;persist();updBar();break}
   case'mqrad':MQ.rad=+d.r;try{localStorage.setItem('mqrad',MQ.rad)}catch(e){}render();break;
   case'mqfind':mqSearch();break;
-  case'go':stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
+  case'zk':S.zk=d.id;render();break;
+  case'go':if(d.v==='zikir'){S.zk=zkAuto();S.date=today()}stopPlay();if(S.screen==='qibla')stopCompass();if(d.v!=='surah')S.from='';S.screen=d.v;if(d.v==='activity'){S.tab='today';S.date=today()}render();window.scrollTo(0,0);break;
   case'qcompass':startCompass();break;
   case'readk':{stopPlay();const l=S.set.last,k=l&&l.s===18;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=18;S.goto=k?l.a:0;S.screen='surah';render();if(!k)window.scrollTo(0,0);break}
   case'readq':{stopPlay();const l=S.set.last;S.sheet=null;$('#bg').classList.remove('on');S.from='activity';S.surah=l?l.s:1;S.goto=l?l.a:0;S.screen='surah';render();if(!l)window.scrollTo(0,0);break}
