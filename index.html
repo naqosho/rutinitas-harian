@@ -583,7 +583,7 @@ function renderBlkEd(){
 const player=new Audio();let playing=null,pendingRid=null;
 /* Unduh audio bacaan Qur'an (everyayah) dan simpan di HP (IndexedDB) */
 const QMAP={pak:[2,255,255],sak:[2,255,255],r_tak:[2,255,255],pik:[112,1,4,1],sik:[112,1,4,1],pfa:[113,1,5,1],sfa:[113,1,5,1],pna:[114,1,6,1],sna:[114,1,6,1],r_bq:[2,285,286]};
-const AMAP=new Set(['pi','pak','pik','pfa','pna','p06','p07','p08','p09','p10','p11','pbi','p13','p14','p15','p16','pta','p18','p19','p20','si','sak','sik','sfa','sna','s06','s07','s08','s09','s10','s11','sbi','s13','s14','s15','s16','s19','sta']);/* rekaman Zikir Pagi Radio Rodja, dipotong per bacaan */
+const AMAP=new Set(['pi','pak','pik','pfa','pna','p06','p07','p08','p09','p10','p11','pbi','p13','p14','p15','p16','pta','p18','p19','p20','si','sak','sik','sfa','sna','s06','s07','s08','s09','s10','s11','sbi','s13','s14','s15','s16','s19','s20','sta']);/* rekaman Zikir Pagi Radio Rodja, dipotong per bacaan */
 const aurl=id=>id[0]=='s'?'audio/zikir-petang/zs-'+id+'.mp3?v=6':'audio/zikir-pagi/zp-'+id+'.mp3?v=3';
 const hasDl=id=>AMAP.has(id)||!!QMAP[id];
 const dlBusy=new Set(),dlTried=new Set();
