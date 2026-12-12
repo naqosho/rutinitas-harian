@@ -1,4 +1,4 @@
-const CACHE = 'rutinitas-v22';
+const CACHE = 'rutinitas-v23';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
